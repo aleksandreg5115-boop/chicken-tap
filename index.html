@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Тап-Тап Курица</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+  body {
+    font-family: 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg, #1a1a2e, #16213e);
+    color: #fff;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    touch-action: manipulation;
+  }
+  #score { font-size: 42px; font-weight: bold; margin-bottom: 5px;
+           text-shadow: 0 0 15px rgba(255,200,0,.6); }
+  #per-tap { color: #9ad; font-size: 16px; margin-bottom: 25px; }
+  #chicken { font-size: 140px; cursor: pointer; transition: transform .08s;
+             filter: drop-shadow(0 10px 20px rgba(0,0,0,.5)); }
+  #chicken:active { transform: scale(.88) rotate(-6deg); }
+  .float {
+    position: fixed; font-size: 26px; font-weight: bold; pointer-events: none;
+    animation: floatUp .9s ease-out forwards; color: #ffd700;
+    text-shadow: 0 2px 4px rgba(0,0,0,.7);
+  }
+  @keyframes floatUp {
+    to { transform: translateY(-90px); opacity: 0; }
+  }
+  #shop { display: flex; gap: 10px; margin-top: 30px; flex-wrap: wrap;
+          justify-content: center; }
+  .upgrade {
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.2);
+    border-radius: 12px; padding: 10px 14px; cursor: pointer; text-align: center;
+    min-width: 130px; transition: background .2s;
+  }
+  .upgrade:hover { background: rgba(255,255,255,.18); }
+  .upgrade:disabled { opacity: .4; cursor: not-allowed; }
+  .upgrade b { display: block; font-size: 15px; margin-bottom: 4px; }
+  .upgrade .price { color: #ffd700; font-size: 13px; }
+  .upgrade .lvl { color: #7fd; font-size: 12px; }
+  #combo { position: fixed; top: 20px; font-size: 20px; color: #ff6b6b;
+           font-weight: bold; opacity: 0; transition: opacity .3s; }
+</style>
+</head>
+<body>
+
+<div id="score">0 🐔</div>
+<div id="per-tap">+1 за тап</div>
+<div id="combo"></div>
+<div id="chicken">🐔</div>
+<div id="shop"></div>
+
+<script>
+let score = 0, tapPower = 1, tapLvl = 0, autoLvl = 0;
+const scoreEl = document.getElementById('score');
+const perTapEl = document.getElementById('per-tap');
+const chicken = document.getElementById('chicken');
+const shop = document.getElementById('shop');
+const comboEl = document.getElementById('combo');
+let lastTap = 0, combo = 0;
+
+// сохранение в память браузера
+try { score = +localStorage.getItem('score') || 0;
+      tapLvl = +localStorage.getItem('tapLvl') || 0;
+      autoLvl = +localStorage.getItem('autoLvl') || 0;
+      tapPower = 1 + tapLvl;
+} catch (e) {}
+
+function save() {
+  try {
+    localStorage.setItem('score', score);
+    localStorage.setItem('tapLvl', tapLvl);
+    localStorage.setItem('autoLvl', autoLvl);
+  } catch (e) {}
+}
+
+function upd() {
+  scoreEl.textContent = Math.floor(score).toLocaleString('ru') + ' 🐔';
+  perTapEl.textContent = `+${tapPower} за тап • +${autoLvl}/сек автоматически`;
+  document.querySelectorAll('.upgrade').forEach(b => {
+    const cost = +b.dataset.cost * (b.id === 'tap' ? tapLvl + 1 : autoLvl + 1);
+    b.disabled = score < cost;
+  });
+}
+
+// эффект летящей цифры
+function floatText(x, y, text) {
+  const f = document.createElement('div');
+  f.className = 'float';
+  f.textContent = text;
+  f.style.left = x + 'px';
+  f.style.top = y + 'px';
+  document.body.appendChild(f);
+  setTimeout(() => f.remove(), 900);
+}
+
+// комбо: быстрые тапы подряд — до x2
+function tapCombo() {
+  const now = Date.now();
+  combo = (now - lastTap < 300) ? Math.min(combo + 1, 20) : 0;
+  lastTap = now;
+  if (combo >= 5) {
+    comboEl.textContent = `🔥 КОМБО x${(1 + combo * 0.05).toFixed(2)}`;
+    comboEl.style.opacity = 1;
+  }
+  return 1 + (combo >= 5 ? combo * 0.05 : 0);
+}
+
+chicken.addEventListener('pointerdown', e => {
+  const mult = tapCombo();
+  const gain = Math.round(tapPower * mult);
+  score += gain;
+  floatText(e.clientX - 15, e.clientY - 30, '+' + gain);
+  upd();
+  save();
+});
+
+// магазин улучшений
+const upgrades = [
+  { id: 'tap',  name: '💪 Сильный палец', base: 10,  desc: 'усиливает тап' },
+  { id: 'auto', name: '🤖 Куриный бот',   base: 50,  desc: '+1 курица в секунду' },
+];
+upgrades.forEach(u => {
+  const btn = document.createElement('button');
+  btn.className = 'upgrade';
+  btn.id = u.id;
+  btn.innerHTML = `<b>${u.name}</b><span class="desc">${u.desc}</span>
+    <span class="price" id="price-${u.id}"></span>
+    <span class="lvl" id="lvl-${u.id}"></span>`;
+  btn.onclick = () => {
+    const cost = u.base * (u.id === 'tap' ? tapLvl + 1 : autoLvl + 1);
+    if (score >= cost) {
+      score -= cost;
+      if (u.id === 'tap') { tapLvl++; tapPower = 1 + tapLvl; }
+      else autoLvl++;
+      upd(); save();
+    }
+  };
+  shop.appendChild(btn);
+});
+
+function updShopText() {
+  const p1 = 10 * (tapLvl + 1), p2 = 50 * (autoLvl + 1);
+  document.getElementById('price-tap').textContent = '💰 ' + p1;
+  document.getElementById('price-auto').textContent = '💰 ' + p2;
+  document.getElementById('lvl-tap').textContent = 'ур. ' + tapLvl;
+  document.getElementById('lvl-auto').textContent = 'ур. ' + autoLvl;
+}
+
+// автобот приносит куриц каждую секунду
+setInterval(() => {
+  if (autoLvl > 0) { score += autoLvl; upd(); save(); }
+  updShopText();
+}, 1000);
+
+// пасхалка на 1000 очков
+let hit1000 = false;
+
+// главная петля
+setInterval(() => {
+  upd(); updShopText();
+  if (score >= 1000 && !hit1000) {
+    hit1000 = true;
+    document.title = '👑 ЛЕГЕНДА ПТИЧЬЕГО ДВОРА';
+    setTimeout(() => document.title = 'Тап-Тап Курица', 3000);
+  }
+}, 250);
+</script>
+</body>
+</html>
