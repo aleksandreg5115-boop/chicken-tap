@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Tap Game</title>
+    <style>
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background: #f0f0f0;
+            font-family: Arial, sans-serif;
+        }
+        #game {
+            text-align: center;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        #tapArea {
+            width: 100px;
+            height: 100px;
+            margin: 20px auto;
+            background: #ff6b6b;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        #tapArea:hover {
+            background: #ff3b3b;
+        }
+        #tapArea:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body>
+    <div id="game">
+        <div id="tapArea"></div>
+        <div id="score">Score: 0</div>
+        <button onclick="resetGame()">Reset</button>
+    </div>
+
+    <script>
+        let score = 0;
+        const scoreElement = document.getElementById('score');
+        const tapArea = document.getElementById('tapArea');
+
+        function updateScore() {
+            score++;
+            scoreElement.textContent = `Score: ${score}`;
+        }
+
+        function resetGame() {
+            score = 0;
+            scoreElement.textContent = `Score: ${score}`;
+        }
+
+        tapArea.addEventListener('click', updateScore);
+    </script>
+</body>
+</html>
